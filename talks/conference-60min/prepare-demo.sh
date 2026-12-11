@@ -186,7 +186,7 @@ PYEOF
   <extension>
     <groupId>me.bechberger</groupId>
     <artifactId>test-order-maven-plugin</artifactId>
-    <version>0.1.2-SNAPSHOT</version>
+    <version>0.1.2</version>
   </extension>
 </extensions>
 XMLEOF
@@ -253,11 +253,11 @@ else
   <extension>
     <groupId>me.bechberger</groupId>
     <artifactId>test-order-maven-plugin</artifactId>
-    <version>0.1.2-SNAPSHOT</version>
+    <version>0.1.2</version>
   </extension>
 </extensions>
 XMLEOF
-      ok "created spring-petclinic .mvn/extensions.xml with test-order 0.1.2-SNAPSHOT"
+      ok "created spring-petclinic .mvn/extensions.xml with test-order 0.1.2"
     fi
   fi
 

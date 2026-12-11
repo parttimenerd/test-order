@@ -1981,7 +1981,7 @@ title: "Honest Framing"
 ---
 
 <div class="flex flex-col items-center gap-6 text-center">
-  <div class="text-5xl font-bold text-slate-200">v0.1.2-SNAPSHOT</div>
+  <div class="text-5xl font-bold text-slate-200">v0.1.2</div>
   <div class="text-xl opacity-70">Maven Central · Apache 2.0 · open for experimentation</div>
   <div class="mt-4 max-w-2xl pull-quote text-left">
     The technique works. The research is solid. The tool is a proof of concept — not used in production anywhere. Try it on a project you own. File issues. The approach is sound — the tool needs real-world feedback to mature.
