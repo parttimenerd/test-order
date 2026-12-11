@@ -63,7 +63,7 @@ def _validate_semver(v: str):
 _IGNORE_DIRS = {"third-party", "target", "build", ".git", "node_modules"}
 
 # Directories that should never be bumped even if they contain matching version strings
-_SKIP_DIRS = _IGNORE_DIRS | {"femtojar"}
+_SKIP_DIRS = _IGNORE_DIRS | {"femtojar", ".claude"}
 
 def _pom_files() -> list[Path]:
     return [
@@ -112,21 +112,21 @@ def bump_files(old: str, new: str, dry: bool = False) -> list[str]:
     For POMs, only bumps files that reference test-order artifacts.
     For Gradle/doc files, does a plain string replace (version is unique enough).
     Handles both `old-SNAPSHOT` and `old` forms (releasing from a SNAPSHOT).
-    Also replaces any me.bechberger test-order version (e.g. pinned samples on
-    an older released version) so stale pins don't get left behind.
+    Also catches Gradle plugin id lines pinned to any version.
     Returns sorted list of relative paths of changed files.
     """
     changed: list[str] = []
-    # When releasing from a SNAPSHOT, replace both "old-SNAPSHOT" and plain "old"
-    patterns = [f"{old}-SNAPSHOT", old] if old != new else [old]
+    # Always replace both "old-SNAPSHOT" and "old" — covers releasing from a SNAPSHOT
+    patterns = [f"{old}-SNAPSHOT", old]
 
-    # Regex to catch any pinned version in test-order POM/Gradle contexts
-    _any_to_new_re = re.compile(
-        r"(?<=(me\.bechberger[^<]{0,120}version[>'\"])\s*)\d+\.\d+\.\d+(?:-SNAPSHOT)?(?=\s*[<'\"])"
-    )
-    # Simpler pattern for Gradle plugin id lines: version 'X.Y.Z'
+    # Pattern for Gradle plugin id lines: id 'me.bechberger.test-order' version 'X.Y.Z'
     _gradle_id_re = re.compile(
         r"(id\s+['\"]me\.bechberger\.test-order['\"]\s+version\s+['\"])\d+\.\d+\.\d+(?:-SNAPSHOT)?(['\"])"
+    )
+    # Pattern for the Gradle plugin's own version declaration: version = "X.Y.Z"
+    # Only applies to build.gradle.kts files in the test-order-gradle-plugin directory
+    _gradle_self_re = re.compile(
+        r'(^version\s*=\s*["\'])\d+\.\d+\.\d+(?:-SNAPSHOT)?(["\'])', re.MULTILINE
     )
 
     for p in _pom_files():
@@ -146,9 +146,11 @@ def bump_files(old: str, new: str, dry: bool = False) -> list[str]:
     for p in _gradle_files() + _doc_files():
         text = p.read_text()
         matched = any(pat in text for pat in patterns)
-        # Also catch Gradle plugin id lines pinned to any version
         gradle_match = bool(_gradle_id_re.search(text)) if p.suffix in (".gradle", ".kts") else False
-        if not matched and not gradle_match:
+        self_match = (
+            "test-order-gradle-plugin" in str(p) and bool(_gradle_self_re.search(text))
+        )
+        if not matched and not gradle_match and not self_match:
             continue
         rel = str(p.relative_to(ROOT))
         if not dry:
@@ -156,6 +158,8 @@ def bump_files(old: str, new: str, dry: bool = False) -> list[str]:
                 text = text.replace(pat, new)
             if gradle_match:
                 text = _gradle_id_re.sub(rf"\g<1>{new}\2", text)
+            if self_match:
+                text = _gradle_self_re.sub(rf"\g<1>{new}\2", text)
             p.write_text(text)
         changed.append(rel)
 
