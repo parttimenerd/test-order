@@ -1976,6 +1976,40 @@ class: slide-base
 </div>
 
 ---
+layout: center
+title: "Honest Framing"
+---
+
+<div class="flex flex-col items-center gap-6 text-center">
+  <div class="text-5xl font-bold text-slate-200">v0.1.2-SNAPSHOT</div>
+  <div class="text-xl opacity-70">Maven Central · Apache 2.0 · open for experimentation</div>
+  <div class="mt-4 max-w-2xl pull-quote text-left">
+    The technique works. The research is solid. The tool is a proof of concept — not used in production anywhere. Try it on a project you own. File issues. The approach is sound — the tool needs real-world feedback to mature.
+  </div>
+</div>
+
+<!--
+Honest framing builds trust. Don't oversell.
+"This is research-grade software. The science behind it is well-established. The implementation is mine — a solo side project."
+-->
+
+---
+layout: center
+title: "One Line in pom.xml"
+---
+
+<div class="big-statement">One line in pom.xml.</div>
+
+<div class="mt-6 text-center text-xl opacity-60">
+  Try it on a project you own.
+</div>
+
+<!--
+Callback to the opening demo. "Remember position 237? That was before this line existed."
+"If you get to Q&A and you've tried it on one project, that's already more than most research tools get."
+-->
+
+---
 layout: default
 title: "Three Takeaways"
 class: slide-base
