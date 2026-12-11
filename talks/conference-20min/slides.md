@@ -470,7 +470,7 @@ class: slide-base
 <plugin>
   <groupId>me.bechberger</groupId>
   <artifactId>test-order-maven-plugin</artifactId>
-  <version>0.1.1</version>
+  <version>0.1.2</version>
   <extensions>true</extensions>
   <executions><execution>
     <goals>
@@ -510,7 +510,7 @@ class: slide-base
   <extension>
     <groupId>me.bechberger</groupId>
     <artifactId>test-order-maven-plugin</artifactId>
-    <version>0.1.1</version>
+    <version>0.1.2</version>
   </extension>
 </extensions>
 ```

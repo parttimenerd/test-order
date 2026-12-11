@@ -68,7 +68,7 @@ class TestOrderPluginIntegrationTest {
         writeFile("build.gradle", """
                 plugins {
                     id 'java'
-                    id 'me.bechberger.test-order' version '0.1.1'
+                    id 'me.bechberger.test-order' version '0.1.2'
                 }
                 group = 'com.example'
                 version = '1.0.0'
@@ -156,7 +156,7 @@ class TestOrderPluginIntegrationTest {
                         mavenCentral()
                     }
                     dependencies {
-                        classpath 'me.bechberger:test-order-gradle-plugin:0.1.1'
+                        classpath 'me.bechberger:test-order-gradle-plugin:0.1.2'
                     }
                 }
                 projectsLoaded {
@@ -492,7 +492,7 @@ class TestOrderPluginIntegrationTest {
         writeFile("included-lib/build.gradle", """
                 plugins {
                     id 'java'
-                    id 'me.bechberger.test-order' version '0.1.1'
+                    id 'me.bechberger.test-order' version '0.1.2'
                 }
                 group = 'com.example.inc'
                 version = '1.0.0'
@@ -1016,7 +1016,7 @@ class TestOrderPluginIntegrationTest {
         writeFile("build.gradle", """
                 plugins {
                     id 'java'
-                    id 'me.bechberger.test-order' version '0.1.1'
+                    id 'me.bechberger.test-order' version '0.1.2'
                 }
                 // Second apply (e.g. from init script)
                 apply plugin: 'me.bechberger.test-order'
@@ -1070,7 +1070,7 @@ class TestOrderPluginIntegrationTest {
         writeFile("sub-a/build.gradle", """
                 plugins {
                     id 'java'
-                    id 'me.bechberger.test-order' version '0.1.1'
+                    id 'me.bechberger.test-order' version '0.1.2'
                 }
                 repositories { mavenLocal(); mavenCentral() }
                 dependencies {
@@ -1094,7 +1094,7 @@ class TestOrderPluginIntegrationTest {
         writeFile("sub-b/build.gradle", """
                 plugins {
                     id 'java'
-                    id 'me.bechberger.test-order' version '0.1.1'
+                    id 'me.bechberger.test-order' version '0.1.2'
                 }
                 repositories { mavenLocal(); mavenCentral() }
                 dependencies {
@@ -1159,7 +1159,7 @@ class TestOrderPluginIntegrationTest {
                 plugins {
                     id("java")
                     kotlin("jvm") version "2.3.20"
-                    id("me.bechberger.test-order") version "0.1.1"
+                    id("me.bechberger.test-order") version "0.1.2"
                 }
                 
                 group = "com.example"
@@ -1231,7 +1231,7 @@ class TestOrderPluginIntegrationTest {
                 plugins {
                     id("java")
                     kotlin("jvm") version "2.3.20"
-                    id("me.bechberger.test-order") version "0.1.1"
+                    id("me.bechberger.test-order") version "0.1.2"
                 }
                 
                 group = "com.example"
@@ -1310,7 +1310,7 @@ class TestOrderPluginIntegrationTest {
         writeFile("build.gradle", """
                 plugins {
                     id 'java'
-                    id 'me.bechberger.test-order' version '0.1.1'
+                    id 'me.bechberger.test-order' version '0.1.2'
                 }
                 group = 'com.example'
                 version = '1.0.0'
