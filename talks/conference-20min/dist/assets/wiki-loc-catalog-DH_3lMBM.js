@@ -1,0 +1,1 @@
+var e=`/test-order/slides/20m/images/wiki-loc-catalog.jpg`;export{e as t};
