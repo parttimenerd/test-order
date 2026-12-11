@@ -37,7 +37,10 @@ ROOT = Path(__file__).resolve().parent
 
 def _current_version() -> str:
     text = (ROOT / "pom.xml").read_text()
-    m = re.search(r"<version>(\d+\.\d+\.\d+)</version>", text)
+    # Prefer SNAPSHOT version (project is in development), fall back to release version
+    m = re.search(r"<version>(\d+\.\d+\.\d+)-SNAPSHOT</version>", text)
+    if not m:
+        m = re.search(r"<version>(\d+\.\d+\.\d+)</version>", text)
     if not m:
         sys.exit("ERROR: cannot parse release version from pom.xml")
     return m.group(1)
@@ -108,28 +111,37 @@ def bump_files(old: str, new: str, dry: bool = False) -> list[str]:
 
     For POMs, only bumps files that reference test-order artifacts.
     For Gradle/doc files, does a plain string replace (version is unique enough).
+    Handles both `old-SNAPSHOT` and `old` forms (releasing from a SNAPSHOT).
     Returns sorted list of relative paths of changed files.
     """
     changed: list[str] = []
+    # When releasing from a SNAPSHOT, replace both "old-SNAPSHOT" and plain "old"
+    patterns = [f"{old}-SNAPSHOT", old] if old != new else [old]
 
     for p in _pom_files():
         text = p.read_text()
-        if old not in text:
+        matched = any(pat in text for pat in patterns)
+        if not matched:
             continue
         if not _pom_wants_bump(text, old):
             continue
         rel = str(p.relative_to(ROOT))
         if not dry:
-            p.write_text(text.replace(old, new))
+            for pat in patterns:
+                text = text.replace(pat, new)
+            p.write_text(text)
         changed.append(rel)
 
     for p in _gradle_files() + _doc_files():
         text = p.read_text()
-        if old not in text:
+        matched = any(pat in text for pat in patterns)
+        if not matched:
             continue
         rel = str(p.relative_to(ROOT))
         if not dry:
-            p.write_text(text.replace(old, new))
+            for pat in patterns:
+                text = text.replace(pat, new)
+            p.write_text(text)
         changed.append(rel)
 
     return sorted(set(changed))
