@@ -1,0 +1,24 @@
+{
+  "metadata": {
+    "module": "spring-petclinic",
+    "algorithm": "combined-adaptive",
+    "testClassCount": 15,
+    "passingTestCount": 15,
+    "runsExecuted": 37,
+    "durationMs": 205088,
+    "durationFormatted": "3m 25s",
+    "conflictEdges": 85,
+    "randomSeed": 42,
+    "timeBudgetSeconds": 200,
+    "timestamp": "2026-10-15T13:20:32.512842Z"
+  },
+  "summary": {
+    "totalFindings": 0,
+    "victims": 0,
+    "brittles": 0,
+    "methodLevelFindings": 0
+  },
+  "findings": [],
+  "constraints": [],
+  "methodFindings": []
+}
