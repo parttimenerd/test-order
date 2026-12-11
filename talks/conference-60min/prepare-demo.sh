@@ -19,6 +19,13 @@
 
 set -euo pipefail
 
+# Java 25 required — JaCoCo 0.8.13 (bundled in commons-collections) crashes on Java 26+
+JAVA25="${HOME}/.sdkman/candidates/java/25-sapmchn"
+if [ -d "$JAVA25" ]; then
+  export JAVA_HOME="$JAVA25"
+  export PATH="$JAVA_HOME/bin:$PATH"
+fi
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel)"
 COLLECTIONS="$REPO_ROOT/third-party/commons-collections"
@@ -179,7 +186,7 @@ PYEOF
   <extension>
     <groupId>me.bechberger</groupId>
     <artifactId>test-order-maven-plugin</artifactId>
-    <version>0.1.1</version>
+    <version>0.1.2-SNAPSHOT</version>
   </extension>
 </extensions>
 XMLEOF
@@ -246,11 +253,11 @@ else
   <extension>
     <groupId>me.bechberger</groupId>
     <artifactId>test-order-maven-plugin</artifactId>
-    <version>0.1.1</version>
+    <version>0.1.2-SNAPSHOT</version>
   </extension>
 </extensions>
 XMLEOF
-      ok "created spring-petclinic .mvn/extensions.xml with test-order 0.1.1"
+      ok "created spring-petclinic .mvn/extensions.xml with test-order 0.1.2-SNAPSHOT"
     fi
   fi
 
@@ -311,6 +318,8 @@ if [ $FAILURES -gt 0 ]; then
 fi
 
 printf "\n${GREEN}${BOLD}Demo ready.${NC} Open 5 terminal tabs:\n\n"
+printf "  ${YELLOW}NOTE: Each tab needs Java 25 — JaCoCo 0.8.13 crashes on Java 26+${NC}\n"
+printf "    export JAVA_HOME=%s\n\n" "$JAVA25"
 
 printf "  ${CYAN}D0${NC} (alphabetical baseline, ~5 min to failure at test #237):\n"
 printf "    cd %s\n" "$COLLECTIONS"
