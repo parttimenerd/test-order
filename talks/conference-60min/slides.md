@@ -45,6 +45,24 @@ layout: cover
 
 ---
 layout: default
+title: "The Feedback Loop"
+class: slide-base
+---
+
+<FeedbackLoop />
+
+<div class="mt-3 text-sm text-center opacity-50">"The bottleneck isn't how fast your tests run. It's which one runs first."</div>
+
+<!--
+- One diagram, no bullets. The audience recognises this loop immediately.
+- Narrate the boxes left to right: edit → commit → push → ⏳ Wait… → Context switch → 🔴 Finally red → Fix → repeat
+- Linger on "⏳ Wait…" — that's the problem. The fix is 237 tests away.
+- "Who's lived this loop?" — rhetorical. Set up the demo.
+- TRANSITION: "Let me show you what position 237 looks like."
+-->
+
+---
+layout: default
 title: "D0 — CI Baseline Demo"
 class: slide-base
 ---
@@ -88,6 +106,28 @@ After failure lands: let it sink in for 2 seconds. Then advance.
 
 FALLBACK: asciinema play public/demo-d0.cast  (shows the full scrolling run ending at pos 237)
 NEXT: "Now let's give the runner that map."
+-->
+
+---
+layout: center
+title: "Show of Hands"
+class: slide-base
+---
+
+<div class="absolute inset-0 z-0" />
+
+<div class="relative z-10 flex flex-col items-center justify-center h-full text-center gap-8">
+  <div class="text-5xl">✋</div>
+  <div class="big-statement">
+    Who's been context-switched out of a problem<br/>because CI took too long?
+  </div>
+</div>
+
+<!--
+- First audience interaction. Raise your own hand.
+- Feed the response: "Right. That's what we're fixing today."
+- Keep it quick — 10 seconds max. Don't belabour it.
+- TRANSITION: "Here's what the research tells us about why that happens."
 -->
 
 ---
