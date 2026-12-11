@@ -1,0 +1,1 @@
+var e=`/test-order/slides/60m/images/test-order-qr.png`;export{e as t};
