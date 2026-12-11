@@ -18,150 +18,6 @@ fonts:
 layout: cover
 ---
 
-<style>
-:global(.scoring-table) { font-size: 0.78rem; line-height: 1.3; margin-top: 0.25rem; }
-:global(.scoring-table table) { width: 100%; border-collapse: collapse; margin: 0 !important; }
-:global(.scoring-table th) { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b; padding: 1px 10px 3px !important; border-bottom: 1px solid #334155; line-height: 1.3 !important; }
-:global(.scoring-table td) { padding: 2px 10px !important; border-bottom: 1px solid #1e293b; vertical-align: middle; line-height: 1.3 !important; margin: 0 !important; }
-:global(.scoring-table tr) { margin: 0 !important; padding: 0 !important; }
-:global(.scoring-table tr:last-child td) { border-bottom: none; }
-:global(.scoring-table td:nth-child(2)) { text-align: center; font-weight: 600; color: #fbbf24; white-space: nowrap; }
-:global(.big-statement) {
-  font-size: 3rem;
-  font-weight: 700;
-  line-height: 1.3;
-  text-align: center;
-  width: 100%;
-}
-:global(.big-statement p) {
-  font-size: inherit !important;
-  line-height: inherit !important;
-  margin: 0 !important;
-}
-:global(.slidev-slide pre),
-:global(.slidev-slide .shiki),
-:global(.slidev-layout pre),
-:global(.slidev-layout .shiki) {
-  font-size: 1.3rem !important;
-  line-height: 1.6 !important;
-  border-radius: 10px;
-  padding: 1rem 1.2rem !important;
-}
-:global(.pull-quote) {
-  border-left: 4px solid #f97316;
-  padding: 0.9rem 1.4rem;
-  margin: 1.2rem 0;
-  font-size: 1.35rem;
-  font-weight: 600;
-  line-height: 1.45;
-  color: #f1f5f9;
-  background: rgba(249, 115, 22, 0.07);
-  border-radius: 0 8px 8px 0;
-}
-:global(.hands-up) {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6rem;
-  background: rgba(250, 204, 21, 0.12);
-  border: 1px solid rgba(250, 204, 21, 0.4);
-  border-radius: 8px;
-  padding: 0.6rem 1.2rem;
-  font-size: 1.1rem;
-  font-weight: 600;
-  color: #fef08a;
-  margin-top: 1.2rem;
-}
-:global(.tag-bad) {
-  display: inline-block;
-  background: rgba(239,68,68,0.15);
-  border: 1px solid rgba(239,68,68,0.4);
-  color: #fca5a5;
-  border-radius: 6px;
-  padding: 0.15rem 0.6rem;
-  font-size: 0.85rem;
-  font-weight: 700;
-  font-family: 'JetBrains Mono', monospace;
-  margin-right: 0.4rem;
-  vertical-align: middle;
-}
-:global(.tag-ok) {
-  display: inline-block;
-  background: rgba(148,163,184,0.12);
-  border: 1px solid rgba(148,163,184,0.35);
-  color: #94a3b8;
-  border-radius: 6px;
-  padding: 0.15rem 0.6rem;
-  font-size: 0.85rem;
-  font-weight: 700;
-  font-family: 'JetBrains Mono', monospace;
-  margin-right: 0.4rem;
-  vertical-align: middle;
-}
-:global(.deco-quote) {
-  font-family: cursive !important;
-  font-size: 14rem;
-  font-weight: 900;
-  line-height: 0.9;
-  position: absolute;
-  top: 0.5rem;
-  left: 1.5rem;
-  user-select: none;
-  pointer-events: none;
-  opacity: 0.13;
-}
-:global(.quote-slide) {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  padding: 0 5rem;
-  position: relative;
-  overflow: hidden;
-}
-:global(.quote-text) {
-  font-size: 2.6rem;
-  font-weight: 600;
-  line-height: 1.4;
-  color: #f1f5f9;
-  max-width: 52rem;
-  position: relative;
-  z-index: 10;
-}
-:global(.quote-attr) {
-  font-size: 1rem;
-  color: #64748b;
-  margin-top: 2rem;
-  font-weight: 400;
-  font-style: normal;
-  position: relative;
-  z-index: 10;
-}
-:global(.quote-accent-bar) {
-  position: absolute;
-  left: 2.5rem;
-  top: 15%;
-  bottom: 15%;
-  width: 6px;
-  border-radius: 3px;
-  opacity: 0.6;
-}
-
-/* ── light mode overrides ─────────────────────────────────── */
-:global(html:not(.dark) .scoring-table th) { color: #475569; border-bottom-color: #cbd5e1; }
-:global(html:not(.dark) .scoring-table td) { border-bottom-color: #e2e8f0; }
-:global(html:not(.dark) .scoring-table td:nth-child(2)) { color: #d97706; }
-:global(html:not(.dark) .pull-quote) { color: #1e293b; background: rgba(249,115,22,0.07); }
-:global(html:not(.dark) .hands-up) { color: #854d0e; background: rgba(250,204,21,0.18); border-color: rgba(250,204,21,0.5); }
-:global(html:not(.dark) .tag-bad) { background: rgba(239,68,68,0.10); color: #dc2626; }
-:global(html:not(.dark) .tag-ok)  { background: rgba(148,163,184,0.12); color: #475569; }
-:global(html:not(.dark) .quote-text) { color: #1e293b; }
-:global(html:not(.dark) .quote-attr) { color: #475569; }
-:global(.ci-config pre), :global(.ci-config .shiki) { font-size: 0.92rem !important; line-height: 1.45 !important; }
-</style>
-
 
 <!-- ═══ COVER ═════════════════════════════════════════════════════════════════ -->
 
@@ -176,7 +32,7 @@ layout: cover
 # That Never Fail
 
 
-<div class="pt-6 text-base opacity-50">
+<div class="pt-6 text-base opacity-100">
   Johannes Bechberger · @parttimenerd · SAP SE
 </div>
 
@@ -194,6 +50,8 @@ class: slide-base
 ---
 
 <DemoCard id="D0" title="Running tests takes time">
+
+
 
 ```bash
 cd third-party/commons-collections
@@ -376,6 +234,8 @@ class: slide-base
 
 <DemoCard id="D1" title="Same bug. Test jumps from #237 to #1.">
 
+
+
 ```bash
 cd third-party/commons-collections
 ./setup-test-order.sh   # adds .mvn/extensions.xml 
@@ -436,6 +296,8 @@ class: slide-base
 
 <DemoCard id="D2" title="Real project. Live edit. Wrong test first → right test first.">
 
+
+
 ```bash
 cd third-party/spring-petclinic
 mvn test                    # learn run — records dep map
@@ -478,6 +340,8 @@ class: slide-base
 
 # Step 1: add to `pom.xml`
 
+
+
 ```xml {all|2-3|4|5|6-10}
 <plugin>
   <groupId>me.bechberger</groupId>
@@ -491,7 +355,6 @@ class: slide-base
   </execution></executions>
 </plugin>
 ```
-
 
 <!--
 Point at the screen as you click through.
@@ -512,6 +375,8 @@ class: slide-base
 
 # Step 2: multi-module? Add `.mvn/extensions.xml`
 
+
+
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
 <extensions>
@@ -527,8 +392,6 @@ class: slide-base
   <div>📦 shared index across modules</div>
   <div>🔍 <code>test-order:show</code> · <code>test-order:affected</code></div>
 </div>
-
-
 
 <!--
 - "Root of your reactor. Same folder as the parent pom."
@@ -552,17 +415,17 @@ class: slide-base
 <div class="mt-4 flex flex-col gap-5 text-xl">
 
 <div class="p-4 rounded-xl  border border-red-500/30 flex items-start gap-4">
-  <div class="text-red-400 font-bold text-2xl mt-0.5">①</div>
+  <div class="text-red-800 font-bold text-2xl mt-0.5">①</div>
   <div>
-    <div class="text-red-300 font-bold">No index found → learn run</div>
+    <div class="text-red-800 font-bold">No index found → learn run</div>
     <div class="text-slate-400 text-base mt-1">Bytecode agent on · records every method call · writes <code>.test-order/</code> · normal test results</div>
   </div>
 </div>
 
 <div class="p-4 rounded-xl  border border-green-500/30 flex items-start gap-4">
-  <div class="text-green-400 font-bold text-2xl mt-0.5">②</div>
+  <div class="text-green-800 font-bold text-2xl mt-0.5">②</div>
   <div>
-    <div class="text-green-300 font-bold">Index found → order run</div>
+    <div class="text-green-800 font-bold">Index found → order run</div>
     <div class="text-slate-400 text-base mt-1">Agent off · loads index · intersects with <code>git diff</code> · reorders tests · zero overhead</div>
   </div>
 </div>
@@ -585,13 +448,16 @@ layout: default
 title: "Gradle"
 class: slide-base
 ---
+
 ## Gradle? Three lines.
+
 
 ```groovy
 plugins {
     id 'me.bechberger.test-order' version '0.1.1'
 }
 ```
+
 
 ```bash
 ./gradlew test   # same index format, same dep map
@@ -600,6 +466,7 @@ plugins {
 <!--
 Same index works for both Maven and Gradle. You can share an index across build tools.
 -->
+
 ---
 layout: default
 title: "Scoring Breakdown"
@@ -817,6 +684,8 @@ class: slide-base
 
 <DemoCard id="D4" title="test-order:dashboard">
 
+
+
 ```bash
 cd third-party/spring-petclinic
 mvn test-order:dashboard
@@ -958,6 +827,8 @@ class: slide-base ci-config
 
 ## GitHub Actions — drop-in config (1/2)
 
+
+
 ```yaml
 jobs:
   test:
@@ -993,6 +864,8 @@ class: slide-base ci-config
 ---
 
 ## GitHub Actions — drop-in config (2/2)
+
+
 
 ```yaml
       - name: Run affected tests
@@ -1208,6 +1081,8 @@ class: slide-base
 
 ## Fine-grained control
 
+
+
 ```java
 @AlwaysRun          // always ranked #1 regardless of score
 class SmokeTest { }
@@ -1262,6 +1137,8 @@ class: slide-base
 ---
 
 ## `testorder.tdd=true`
+
+
 
 ```
 [test-order] TDD VIOLATION: NewFeatureTest
@@ -1352,6 +1229,8 @@ class: slide-base
 
 <DemoCard id="D6" title="Claude Code × test-order: fix a bug in < 60 s">
 
+
+
 ```bash
 cd third-party/spring-petclinic
 
@@ -1409,10 +1288,10 @@ TIME: aim for 45–60 seconds of agent output on screen
 layout: default
 title: "D2.5 – Annotations Live"
 class: slide-base
-hide: true
 ---
 
 <DemoCard id="D2.5" title="@AlwaysRun live — watch the ranking change">
+
 
 ```bash
 cd third-party/spring-petclinic
@@ -1508,6 +1387,8 @@ class: slide-base
 
 ## ASM · a handful of bytes per method
 
+
+
 ```java
 // Before instrumentation
 public void remove() {
@@ -1535,6 +1416,8 @@ class: slide-base
 ---
 
 ## Zero contention until test method ends
+
+
 
 ```
 Thread 1: test A runs      [bitset: 0b10110100...]
@@ -1573,7 +1456,6 @@ TCP (not Unix socket) — works across fork boundaries.
 layout: default
 title: "TCP Socket Batch"
 class: slide-base
-hide: true
 ---
 
 ## Binary batch over TCP socket
@@ -1590,7 +1472,6 @@ TCP (not Unix socket) — works across fork boundaries.
 layout: default
 title: "Dep Graph Diagram"
 class: slide-base
-hide: rt
 ---
 
 ## The index: test → class → method edges
@@ -1809,20 +1690,19 @@ hide: t
 layout: default
 title: "Three Takeaways"
 class: slide-base
-hide: true
 ---
 
 ## Three things to take away
 
 <div class="grid grid-cols-1 gap-5 mt-6 max-w-2xl mx-auto">
-  <div class="p-5 rounded-xl bg-zinc-800/60 border border-zinc-700 text-lg">
+  <div class="p-5 rounded-xl  border border-zinc-700 text-lg">
     ① Tests closest to the change fail first. This is a law, not a heuristic.
   </div>
-  <div class="p-5 rounded-xl bg-zinc-800/60 border border-zinc-700 text-lg">
+  <div class="p-5 rounded-xl  border border-zinc-700 text-lg">
     ② One line of config to try it. Everything else is automatic.
   </div>
-  <div class="p-5 rounded-xl bg-zinc-800/60 border border-zinc-700 text-lg">
-    ③ It works on real bugs at scale. The benchmark shows the full picture — misses included.
+  <div class="p-5 rounded-xl  border border-zinc-700 text-lg">
+    ③ It works on real bugs at scale.
   </div>
 </div>
 
