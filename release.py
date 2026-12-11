@@ -112,18 +112,29 @@ def bump_files(old: str, new: str, dry: bool = False) -> list[str]:
     For POMs, only bumps files that reference test-order artifacts.
     For Gradle/doc files, does a plain string replace (version is unique enough).
     Handles both `old-SNAPSHOT` and `old` forms (releasing from a SNAPSHOT).
+    Also replaces any me.bechberger test-order version (e.g. pinned samples on
+    an older released version) so stale pins don't get left behind.
     Returns sorted list of relative paths of changed files.
     """
     changed: list[str] = []
     # When releasing from a SNAPSHOT, replace both "old-SNAPSHOT" and plain "old"
     patterns = [f"{old}-SNAPSHOT", old] if old != new else [old]
 
+    # Regex to catch any pinned version in test-order POM/Gradle contexts
+    _any_to_new_re = re.compile(
+        r"(?<=(me\.bechberger[^<]{0,120}version[>'\"])\s*)\d+\.\d+\.\d+(?:-SNAPSHOT)?(?=\s*[<'\"])"
+    )
+    # Simpler pattern for Gradle plugin id lines: version 'X.Y.Z'
+    _gradle_id_re = re.compile(
+        r"(id\s+['\"]me\.bechberger\.test-order['\"]\s+version\s+['\"])\d+\.\d+\.\d+(?:-SNAPSHOT)?(['\"])"
+    )
+
     for p in _pom_files():
         text = p.read_text()
+        if not _pom_wants_bump(text, old):
+            continue
         matched = any(pat in text for pat in patterns)
         if not matched:
-            continue
-        if not _pom_wants_bump(text, old):
             continue
         rel = str(p.relative_to(ROOT))
         if not dry:
@@ -135,12 +146,16 @@ def bump_files(old: str, new: str, dry: bool = False) -> list[str]:
     for p in _gradle_files() + _doc_files():
         text = p.read_text()
         matched = any(pat in text for pat in patterns)
-        if not matched:
+        # Also catch Gradle plugin id lines pinned to any version
+        gradle_match = bool(_gradle_id_re.search(text)) if p.suffix in (".gradle", ".kts") else False
+        if not matched and not gradle_match:
             continue
         rel = str(p.relative_to(ROOT))
         if not dry:
             for pat in patterns:
                 text = text.replace(pat, new)
+            if gradle_match:
+                text = _gradle_id_re.sub(rf"\g<1>{new}\2", text)
             p.write_text(text)
         changed.append(rel)
 
