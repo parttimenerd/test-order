@@ -650,7 +650,7 @@ TRANSITION: "That was 15 tests on a toy project. Does this hold up on a real pro
 ---
 layout: default
 title: "Act 2 Setup — Diff"
-class: slide-base
+class: slide-base ci-config
 ---
 
 ## You saw it fail at position 237.
@@ -662,8 +662,8 @@ One missing line. Apache Commons Collections. 321 tests. Alphabetically: **#237*
 
 ```diff
  public E remove() {
-   if (last == null) throw new IllegalStateException();
--  last = null;   // ← the missing reset
+   if (last == null) throw ...;
+-  last = null;  // ← missing reset
    root.remove(last);
  }
 ```
