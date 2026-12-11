@@ -111,8 +111,9 @@ def bump_files(old: str, new: str, dry: bool = False) -> list[str]:
 
     For POMs, only bumps files that reference test-order artifacts.
     For Gradle/doc files, does a plain string replace (version is unique enough).
+    For .java files, only replaces version strings adjacent to me.bechberger/test-order anchors
+    to avoid bumping intentional old-version fixtures in integration tests.
     Handles both `old-SNAPSHOT` and `old` forms (releasing from a SNAPSHOT).
-    Also catches Gradle plugin id lines pinned to any version.
     Returns sorted list of relative paths of changed files.
     """
     changed: list[str] = []
@@ -126,8 +127,29 @@ def bump_files(old: str, new: str, dry: bool = False) -> list[str]:
     # Pattern for the Gradle plugin's own version declaration: version = "X.Y.Z"
     # Only applies to build.gradle.kts files in the test-order-gradle-plugin directory
     _gradle_self_re = re.compile(
-        r'(^version\s*=\s*["\'])\d+\.\d+\.\d+(?:-SNAPSHOT)?(["\'])', re.MULTILINE
+        r'(^version\s*=\s*["\'])\d+\.\d+\.\d+(?:-SNAPSHOT)?(["\"])', re.MULTILINE
     )
+    # Anchored patterns for Java source files: only replace version strings that appear
+    # immediately after a me.bechberger artifact reference on the same line
+    _java_anchors = [
+        # Maven-style: me.bechberger:test-order-xxx:version or :test-order-xxx:version
+        re.compile(
+            r'((?:me\.bechberger|test-order)[^"\']*["\'])' + re.escape(old) + r'(-SNAPSHOT)?(["\'])'
+        ),
+        # Gradle plugin id: id 'me.bechberger.test-order' version 'X.Y.Z'
+        re.compile(
+            r"(id\s+['\"]me\.bechberger\.test-order['\"]\s+version\s+['\"])"
+            + re.escape(old) + r"(-SNAPSHOT)?(['\"])"
+        ),
+        # Version property default: "testorder.plugin.version", "0.1.X"
+        re.compile(
+            r'(testorder\.plugin\.version[^"\']*["\'])' + re.escape(old) + r'(-SNAPSHOT)?(["\'])'
+        ),
+        # Gradle classpath string: 'me.bechberger:test-order-gradle-plugin:0.1.X'
+        re.compile(
+            r"(me\.bechberger:test-order[^'\"]*['\"])(" + re.escape(old) + r")(-SNAPSHOT)?(['\"])"
+        ),
+    ]
 
     for p in _pom_files():
         text = p.read_text()
@@ -145,6 +167,25 @@ def bump_files(old: str, new: str, dry: bool = False) -> list[str]:
 
     for p in _gradle_files() + _doc_files():
         text = p.read_text()
+        is_java = p.suffix == ".java"
+        if is_java:
+            # For Java files, only bump anchored occurrences
+            new_text = text
+            for anchor_re in _java_anchors:
+                def _replace_anchor(m: re.Match) -> str:
+                    groups = list(m.groups())
+                    # Replace the version capture group (always group index 1 or 2)
+                    # by substituting 'old' with 'new' and dropping SNAPSHOT suffix
+                    result = m.group(0).replace(old + "-SNAPSHOT", new).replace(old, new)
+                    return result
+                new_text = anchor_re.sub(_replace_anchor, new_text)
+            if new_text != text:
+                rel = str(p.relative_to(ROOT))
+                if not dry:
+                    p.write_text(new_text)
+                changed.append(rel)
+            continue
+
         matched = any(pat in text for pat in patterns)
         gradle_match = bool(_gradle_id_re.search(text)) if p.suffix in (".gradle", ".kts") else False
         self_match = (
