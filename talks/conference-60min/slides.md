@@ -649,10 +649,87 @@ TRANSITION: "That was 15 tests on a toy project. Does this hold up on a real pro
 
 ---
 layout: default
+title: "Act 2 Setup — Diff"
 class: slide-base
 ---
 
-## When does the first test fail?
+## You saw it fail at position 237.
+
+<div class="mt-4 grid grid-cols-2 gap-6">
+<div>
+
+One missing line. Apache Commons Collections. 321 tests. Alphabetically: **#237**.
+
+```diff
+ public E remove() {
+   if (last == null) throw new IllegalStateException();
+-  last = null;   // ← the missing reset
+   root.remove(last);
+ }
+```
+
+</div>
+<div class="flex flex-col gap-4 mt-2">
+  <div class="p-4 rounded-xl border border-red-800/40 text-center">
+    <div class="text-3xl font-bold text-red-400">#237</div>
+    <div class="text-sm mt-1 opacity-60">alphabetical order</div>
+    <div class="text-xs mt-1 opacity-40">ran 236 tests before failure</div>
+  </div>
+  <div class="p-4 rounded-xl border border-green-800/40 text-center">
+    <div class="text-3xl font-bold text-green-400">#1</div>
+    <div class="text-sm mt-1 opacity-60">test-order</div>
+    <div class="text-xs mt-1 opacity-40">EnumerationIteratorTest — first</div>
+  </div>
+</div>
+</div>
+
+<!--
+- Callback to D0. "Same project. Same bug. Same 321 tests. We waited at position 237 ten minutes ago."
+- The diff is real — one missing `last = null` in EnumerationIterator.remove().
+- Keep it tight — audience already lived the wait. The reveal is the payoff.
+- TRANSITION: "The index is already warm from D0. Let me show you."
+-->
+
+---
+layout: default
+title: "D2 — Affected-only on commons-collections"
+class: slide-base
+---
+
+<DemoCard id="D2" title="Same project. Warm index. Right test first.">
+
+```bash
+# index is warm from D0 — no learn needed
+cd third-party/commons-collections
+
+mvn test-order:show
+# → EnumerationIteratorTest #1  (direct dep on remove())
+
+mvn test -Dtestorder.mode=auto
+# → EnumerationIteratorTest FAILED at 1/321 → Ctrl+C
+```
+
+</DemoCard>
+
+<!--
+DEMO D2 — commons-collections. Index warm from D0. No learn run.
+1. cd third-party/commons-collections
+2. mvn test-order:show  — show ranked output: EnumerationIteratorTest at #1
+3. mvn test            — EnumerationIteratorTest FAILS first; Ctrl+C after first RED line
+
+"Same project. Same bug. Same 321 tests. We waited at position 237 ten minutes ago. Now it's position 1."
+Pause. Let it land. No next slide for 3 seconds.
+
+Fallback: asciinema public/demo-d2.cast
+-->
+
+---
+layout: default
+title: "Scale Results"
+class: slide-base
+---
+
+## 7 repos. 66 bugs. Consistent improvement.
 
 <BenchmarkChart />
 
@@ -793,7 +870,6 @@ class: slide-base
 layout: default
 title: "Staleness Flow"
 class: slide-base
-hide: tru
 ---
 
 ## How the index stays fresh
@@ -812,7 +888,6 @@ Three mechanisms:
 layout: default
 title: "Landscape Map"
 class: slide-base
-hide: t
 ---
 
 ## Where test-order fits
@@ -826,18 +901,44 @@ Don't bash other tools — just show where test-order sits in the space.
 
 ---
 layout: default
-title: "Landscape Map"
+title: "When NOT to use this"
 class: slide-base
-hide: true
 ---
 
-## Where test-order fits
+## When NOT to use this
 
-<LandscapeMap />
+<div class="mt-6 flex flex-col gap-5">
+
+<div class="p-5 rounded-xl border border-red-800/40 flex items-start gap-4">
+  <div class="text-2xl mt-0.5">🔢</div>
+  <div>
+    <div class="font-bold text-red-400 text-lg">Fewer than ~20 tests</div>
+    <div class="text-slate-400 mt-1">The overhead of a learn run exceeds the benefit. Just run them all.</div>
+  </div>
+</div>
+
+<div class="p-5 rounded-xl border border-yellow-800/40 flex items-start gap-4">
+  <div class="text-2xl mt-0.5">🔮</div>
+  <div>
+    <div class="font-bold text-yellow-400 text-lg">Reflection-only dependencies</div>
+    <div class="text-slate-400 mt-1">Bytecode tracing can't see dynamic dispatch. The index will under-cover the real dep graph.</div>
+  </div>
+</div>
+
+<div class="p-5 rounded-xl border border-orange-800/40 flex items-start gap-4">
+  <div class="text-2xl mt-0.5">⚙️</div>
+  <div>
+    <div class="font-bold text-orange-400 text-lg">Dynamic classloaders / OSGi</div>
+    <div class="text-slate-400 mt-1">Classes loaded at runtime bypass instrumentation — precision drops, test selection may miss failures.</div>
+  </div>
+</div>
+
+</div>
 
 <!--
-Different trade-offs from Ekstazi/STARTS/Skippy/Cloud TIA.
-Don't bash other tools — just show where test-order sits in the space.
+Honesty builds trust. Show this slide — it proves you've thought about failure modes.
+"If any of these describe your project, the tool still runs — it just won't be as effective."
+TRANSITION: "Your laptop is sorted. What about the pipeline?"
 -->
 
 ---
@@ -857,6 +958,19 @@ Three mechanisms:
 2. Dep fingerprint on source changes — trigger selective re-learn
 3. Over-approximate for unknown classes — deferred safety net
 "You never manually refresh the index."
+-->
+
+---
+layout: center
+title: "What About the Pipeline?"
+---
+
+<div class="big-statement">What about the pipeline?</div>
+
+<!--
+Second show-of-hands: "Who has CI that takes more than 10 minutes?"
+Wait for hands. "Every one of those hands is wasted developer time."
+TRANSITION: Show the problem first — full suite on every push.
 -->
 
 ---
@@ -1030,6 +1144,23 @@ Running EnumerationIteratorTest ...  FAILED
 <!--
 Use v-click to reveal "selected 9 tests (316 deferred)" after the changed-class line.
 "One changed class. Nine tests selected. 316 deferred."
+-->
+
+---
+layout: default
+title: "Tiered Pipeline"
+class: slide-base
+---
+
+## affected → top-scored → full suite
+
+<TieredPipelineDiagram />
+
+<!--
+- Three tiers: push → affected only (< 30 s), nightly → top-scored (~50 %, ~5 min), pre-release → full suite.
+- Goals: `tiered-select` on push, `run-tier 1`; `run-tier 2` nightly; `run-tier 3` before releasing.
+- Parallel sharding: add `shard=k/N` to split any tier across runners — mention only if asked.
+- "You get fast signal on every push without giving up completeness before a release."
 -->
 
 ---
@@ -1356,6 +1487,54 @@ Keep it tight — step 1, add annotation, step 3. No more.
 
 ---
 layout: default
+title: "Goals Overview"
+class: slide-base
+---
+
+## What else is in the box?
+
+<div class="grid grid-cols-3 gap-5 mt-6 text-sm">
+
+<div class="p-4 rounded-xl border border-blue-800/40">
+  <div class="font-mono text-blue-400 font-bold text-base">test-order:show</div>
+  <div class="mt-2 opacity-70">Ranked test list with per-signal breakdown. Add <code>-Dtestorder.show.format=json</code> for machine-readable output.</div>
+</div>
+
+<div class="p-4 rounded-xl border border-green-800/40">
+  <div class="font-mono text-green-400 font-bold text-base">test-order:affected</div>
+  <div class="mt-2 opacity-70">Select only tests whose dep set overlaps the changed class set. Fastest CI feedback.</div>
+</div>
+
+<div class="p-4 rounded-xl border border-purple-800/40">
+  <div class="font-mono text-purple-400 font-bold text-base">test-order:dashboard</div>
+  <div class="mt-2 opacity-70">Local HTML dashboard — APFD trend, rank heatmap, score weights, ML health, mutation kill-rate.</div>
+</div>
+
+<div class="p-4 rounded-xl border border-yellow-800/40">
+  <div class="font-mono text-yellow-400 font-bold text-base">test-order:optimize</div>
+  <div class="mt-2 opacity-70">Genetic algorithm over run history to tune scoring weights for your project.</div>
+</div>
+
+<div class="p-4 rounded-xl border border-orange-800/40">
+  <div class="font-mono text-orange-400 font-bold text-base">test-order:analyze-mutations</div>
+  <div class="mt-2 opacity-70">PIT integration — mutation kill-rate feeds back into the scorer as a quality signal.</div>
+</div>
+
+<div class="p-4 rounded-xl border border-red-800/40">
+  <div class="font-mono text-red-400 font-bold text-base">test-order:detect-dependencies</div>
+  <div class="mt-2 opacity-70">Order-dependency detection via Tuscan square — find tests that only fail in specific run orders.</div>
+</div>
+
+</div>
+
+<!--
+Quick tour — 30 s. Don't demo. Just show the breadth.
+"diagnose" and "download" exist too — mention only if asked.
+TRANSITION: "Now — how does it actually work?"
+-->
+
+---
+layout: default
 title: "Staleness and Safety Nets"
 class: slide-base
 ---
@@ -1526,6 +1705,79 @@ This is what makes depOverlapPoints precise: it counts exact class-level overlap
 
 ---
 layout: default
+title: "Scoring Signals"
+class: slide-base scoring-table
+---
+
+## 11 signals. One score.
+
+<div class="scoring-table mt-4">
+
+| Signal | Weight | Why |
+|--------|--------|-----|
+| `changedTestPoints` | high | test file itself changed — must run |
+| `depOverlapPoints` | high | dep set ∩ changed classes — closest to failure |
+| `complexityPoints` | medium | cyclomatic complexity of touched code |
+| `staticFieldPoints` | medium | shared static field accessed — shared state risk |
+| `failurePoints` | high | failed in recent runs — still fragile |
+| `newTestPoints` | medium | never run before — unknown quality |
+| `speedPoints` | medium | fast tests get a boost — cheap signal first |
+| `setCoverPoints` | medium | covers classes not yet covered by selected tests |
+| `killRatePoints` | low | PIT kill-rate — tests that actually catch mutations |
+| `packageProximityPoints` | low | same package as changed class |
+| `nameMatchPoints` | low | test class name matches changed source name |
+
+</div>
+
+<!--
+Walk the table fast — 60 s max.
+"Each signal has a weight. The sum is the score. That's the ranked order."
+Yoo & Harman 2012 is the academic basis — APFD metric, test prioritization survey.
+test-order:optimize can tune these weights to your project via a genetic algorithm.
+-->
+
+---
+layout: default
+title: "test-order:optimize"
+class: slide-base
+---
+
+## `test-order:optimize` — tune to your project
+
+<div class="mt-6 grid grid-cols-2 gap-6">
+<div>
+
+```bash
+mvn test-order:optimize \
+  -Dtestorder.optimize.runs=50 \
+  -Dtestorder.optimize.metric=apfd
+```
+
+</div>
+<div class="flex flex-col gap-4">
+  <div class="p-4 rounded-xl border border-yellow-800/40">
+    <div class="font-bold text-yellow-400">Population-based GA</div>
+    <div class="text-sm opacity-70 mt-1">Jenetics — evolves weight vectors over your run history</div>
+  </div>
+  <div class="p-4 rounded-xl border border-blue-800/40">
+    <div class="font-bold text-blue-400">Objective: APFD</div>
+    <div class="text-sm opacity-70 mt-1">Maximise average % faults detected early across all recorded runs</div>
+  </div>
+  <div class="p-4 rounded-xl border border-green-800/40">
+    <div class="font-bold text-green-400">Writes <code>testorder.properties</code></div>
+    <div class="text-sm opacity-70 mt-1">Commit it — tuned weights persist across all runs</div>
+  </div>
+</div>
+</div>
+
+<!--
+"Default weights work well. If you have 100+ runs, optimize to squeeze out more APFD."
+"The genetic algorithm runs locally — no cloud, no data leaves your machine."
+TRANSITION: "There's a second problem in your test suite."
+-->
+
+---
+layout: default
 title: "Selective Learn"
 class: slide-base
 hide: tru
@@ -1582,7 +1834,6 @@ This is what makes depOverlapPoints precise: it counts exact class-level overlap
 ---
 layout: center
 title: "OD Tests Intro"
-hide: t
 ---
 
 <div class="big-statement">
@@ -1615,7 +1866,6 @@ Alphabetical ordering hides them — they only surface when order changes.
 layout: default
 title: "Order-dependency detection"
 class: slide-base
-hide: t
 ---
 
 ## Detecting order-dependent tests
@@ -1709,7 +1959,6 @@ TRANSITION: "So — where does this leave us?"
 layout: default
 title: "Three Takeaways"
 class: slide-base
-hide: t
 ---
 
 ## Three things to take away
@@ -1730,6 +1979,7 @@ hide: t
 layout: default
 title: "Three Takeaways"
 class: slide-base
+hide: true
 ---
 
 ## Three things to take away
