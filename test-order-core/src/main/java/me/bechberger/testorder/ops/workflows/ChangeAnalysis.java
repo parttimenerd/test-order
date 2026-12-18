@@ -10,6 +10,7 @@ import me.bechberger.testorder.TestOrderState;
 import me.bechberger.testorder.TestScorer;
 import me.bechberger.testorder.changes.BytecodeDependencyAugmenter;
 import me.bechberger.testorder.changes.BytecodeHashStore;
+import me.bechberger.testorder.changes.ChangeDetectionSupport;
 import me.bechberger.testorder.changes.StaticCallGraphAnalyzer;
 import me.bechberger.testorder.changes.StructuralChangeAnalyzer;
 import me.bechberger.testorder.changes.StructuralChangeAnalyzer.ChangedMembers;
@@ -324,6 +325,49 @@ public final class ChangeAnalysis {
 									+ (mergedChanged.size() - changed.size()) + " class(es) from "
 									+ siblingFutures.size() + " sibling source root(s).");
 					changed = mergedChanged;
+				}
+			}
+		}
+
+		// ── Native change detection ─────────────────────────────────
+		// When the consumer declares testOrder { nativeTests { sourceRoots } },
+		// changed .cpp/.h files join the changed-unit universe as path-keyed deps so
+		// both native-edge tests (gcov/JNI cross-check) and Java tests get scored.
+		// Entries are aggregated across the build (one per declaring project): each
+		// entry detects with its OWN key base and hash snapshot, because native unit
+		// keys are owning-project-relative. Without the aggregation, a workflow
+		// running on a project without nativeTests (e.g. :ddprof-test while
+		// :ddprof-lib owns the natives) would never see native changes at all.
+		// Explicit changed-class lists stay authoritative (same BUG-165 contract as
+		// the bytecode detection below) — native detection is skipped when one is set.
+		if (!ctx.nativeProjects().isEmpty()) {
+			boolean explicitChangedClassesSet = ctx.changedClasses() != null && !ctx.changedClasses().isBlank();
+			if (!explicitChangedClassesSet && !"explicit".equalsIgnoreCase(ctx.changeMode())) {
+				final Set<String> nativeChanged = new java.util.LinkedHashSet<>();
+				for (PluginContext.NativeProjectEntry entry : ctx.nativeProjects()) {
+					try {
+						var mode = ChangeDetectionSupport.resolveMode(ctx.changeMode(), entry.hashFile());
+						// The readOnly parameter must track opts.readOnly(): the native hash
+						// snapshot is persistent state like the bytecode baseline. Select-path
+						// analysis runs BEFORE tests — advancing the snapshot there would make
+						// a subsequently broken/failed test run look clean on the next
+						// selection, silently missing native-affected tests. Order/auto/learn
+						// runs (readOnly=false) advance it; testOrderSnapshot stays the
+						// explicit reset.
+						nativeChanged.addAll(
+								me.bechberger.testorder.changes.NativeChangeDetector.detect(mode, entry.keyBase(),
+										entry.roots(), entry.hashFile(), null, opts.readOnly(), sharedRepoSnapshot));
+					} catch (IOException e) {
+						ctx.log().warn("[test-order] Native change detection failed for " + entry.keyBase() + ": "
+								+ e.getMessage() + " — falling back to no native changes for that project");
+					}
+				}
+				if (!nativeChanged.isEmpty()) {
+					Set<String> mergedChanged = new java.util.LinkedHashSet<>(changed);
+					mergedChanged.addAll(nativeChanged);
+					changed = mergedChanged;
+					ctx.log().debug("[test-order] native change detection added " + nativeChanged.size()
+							+ " native file(s) to the changed-unit set");
 				}
 			}
 		}

@@ -246,6 +246,30 @@ Configure via `-Dtestorder.changeMode=<mode>`:
 </details>
 
 <details>
+<summary><strong>Native C/C++ coverage in Gradle</strong></summary>
+
+Configure native sources and per-test coverage artifacts in the Gradle project that owns them:
+
+```groovy
+testOrder {
+    nativeTests {
+        sourceRoots = files("src/profiling")
+        coverageDir = layout.buildDirectory.dir("native-coverage")
+    }
+}
+```
+
+Relative `sourceRoots`, `coverageDir`, and covered-file paths inside coverage artifacts are resolved against the project declaring `nativeTests`. Native unit keys use that same project's directory as their base. Source roots outside the declaring project's directory are ignored with a warning; move the sources under the project or declare `nativeTests` in the project that owns them. A source root equal to the project directory is allowed but emits a warning because it includes all native files below that directory.
+
+When multiple subprojects share an index, their project-relative native keys can collide. This can select extra tests, but does not cause tests to be missed.
+
+Native declarations are aggregated across the build: an order/affected workflow running on a project *without* `nativeTests` (e.g. `:ddprof-test` while `:ddprof-lib` owns the native sources) still detects native changes owned by sibling projects, keyed owning-project-relative — a `.cpp` change in one module selects the Java tests in another whose profiles exercise it.
+
+Native hash snapshots use `.test-order/native-hashes.lz4` for root/standalone projects and `.test-order/hashes/<projectName>-native-hashes.lz4` for subprojects, under the build root's `.test-order` directory.
+
+</details>
+
+<details>
 <summary><strong>Affected-test selection (coverage closure)</strong></summary>
 
 `mvn test-order:affected test` / `./gradlew testOrderAffected` (and the tier-1 / `auto` selection paths) guarantee that the selected subset exercises every changed class/method that at least one indexed test can exercise:

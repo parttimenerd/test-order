@@ -46,6 +46,12 @@ public final class PluginContext {
 	// ── Path config ──────────────────────────────────────────────────
 	private final Path projectRoot;
 	/**
+	 * Base directory for native source roots, coverage paths, snapshots, and unit
+	 * keys. Defaults to projectRoot for callers that do not configure a separate
+	 * native base.
+	 */
+	private final Path nativeProjectRoot;
+	/**
 	 * Git repository root — may span multiple modules; null means use projectRoot.
 	 */
 	private final Path repoRoot;
@@ -67,6 +73,9 @@ public final class PluginContext {
 	private final Path testHashFile;
 	private final Path methodHashFile;
 	private final Path bytecodeHashFile;
+	private final Path nativeHashFile;
+	private final List<Path> nativeRoots;
+	private final List<NativeProjectEntry> nativeProjects;
 
 	// ── Change detection config ──────────────────────────────────────
 	private final String changeMode;
@@ -131,6 +140,7 @@ public final class PluginContext {
 
 	private PluginContext(Builder b) {
 		this.projectRoot = b.projectRoot;
+		this.nativeProjectRoot = b.nativeProjectRoot != null ? b.nativeProjectRoot : b.projectRoot;
 		this.repoRoot = b.repoRoot;
 		this.sourceRoot = b.sourceRoot;
 		this.testSourceRoot = b.testSourceRoot;
@@ -145,6 +155,29 @@ public final class PluginContext {
 		this.testHashFile = b.testHashFile;
 		this.methodHashFile = b.methodHashFile;
 		this.bytecodeHashFile = b.bytecodeHashFile;
+		this.nativeRoots = b.nativeRoots != null ? List.copyOf(b.nativeRoots) : List.of();
+		Path resolvedNativeHashFile = b.nativeHashFile;
+		if (b.nativeProjects == null && !this.nativeRoots.isEmpty()) {
+			if (this.nativeProjectRoot == null) {
+				throw new IllegalArgumentException("A native project root is required for configured native roots");
+			}
+			if (resolvedNativeHashFile == null) {
+				resolvedNativeHashFile = this.nativeProjectRoot.resolve(".test-order/native-hashes.lz4");
+			}
+		}
+		this.nativeHashFile = resolvedNativeHashFile;
+		// Normalize the native declarations into per-project entries: explicit
+		// aggregated entries win (the Gradle plugin aggregates across the build);
+		// otherwise the single-project fields synthesize one entry so consumers of
+		// nativeProjects() see a uniform view regardless of how the context was built.
+		if (b.nativeProjects != null) {
+			this.nativeProjects = List.copyOf(b.nativeProjects);
+		} else if (!this.nativeRoots.isEmpty()) {
+			this.nativeProjects = List
+					.of(new NativeProjectEntry(this.nativeProjectRoot, this.nativeHashFile, this.nativeRoots));
+		} else {
+			this.nativeProjects = List.of();
+		}
 		this.changeMode = b.changeMode;
 		this.changedClasses = b.changedClasses;
 		this.changedTestClasses = b.changedTestClasses;
@@ -184,6 +217,14 @@ public final class PluginContext {
 
 	public Path projectRoot() {
 		return projectRoot;
+	}
+
+	/**
+	 * Base directory for native roots, relative coverage artifact paths, and native
+	 * unit keys.
+	 */
+	public Path nativeProjectRoot() {
+		return nativeProjectRoot;
 	}
 
 	/**
@@ -229,6 +270,38 @@ public final class PluginContext {
 	public Path bytecodeHashFile() {
 		return bytecodeHashFile;
 	}
+
+	public Path nativeHashFile() {
+		return nativeHashFile;
+	}
+
+	/**
+	 * Declared native source roots (empty when native tests are not configured).
+	 */
+	public List<Path> nativeRoots() {
+		return nativeRoots;
+	}
+
+	/**
+	 * A native declaration owned by one project: the project's directory as the
+	 * unit-key base, its hash snapshot file, and its declared roots. Native unit
+	 * keys are owning-project-relative, so each entry detects with its own base.
+	 */
+	public record NativeProjectEntry(Path keyBase, Path hashFile, List<Path> roots) {
+		public NativeProjectEntry {
+			roots = roots != null ? List.copyOf(roots) : List.of();
+		}
+	}
+
+	/**
+	 * Native declarations aggregated across the build (one entry per project with a
+	 * non-empty nativeTests). A workflow running on a project without nativeTests
+	 * still detects native changes owned by sibling projects.
+	 */
+	public List<NativeProjectEntry> nativeProjects() {
+		return nativeProjects;
+	}
+
 	public String changeMode() {
 		return changeMode;
 	}
@@ -371,6 +444,7 @@ public final class PluginContext {
 
 	public static final class Builder {
 		private Path projectRoot;
+		private Path nativeProjectRoot;
 		private Path repoRoot;
 		private Path sourceRoot;
 		private Path testSourceRoot;
@@ -385,6 +459,9 @@ public final class PluginContext {
 		private Path testHashFile;
 		private Path methodHashFile;
 		private Path bytecodeHashFile;
+		private Path nativeHashFile;
+		private List<Path> nativeRoots;
+		private List<NativeProjectEntry> nativeProjects;
 		private String changeMode;
 		private String changedClasses;
 		private String changedTestClasses;
@@ -424,6 +501,11 @@ public final class PluginContext {
 
 		public Builder projectRoot(Path v) {
 			this.projectRoot = v;
+			return this;
+		}
+
+		public Builder nativeProjectRoot(Path v) {
+			this.nativeProjectRoot = v;
 			return this;
 		}
 
@@ -482,6 +564,21 @@ public final class PluginContext {
 		}
 		public Builder bytecodeHashFile(Path v) {
 			this.bytecodeHashFile = v;
+			return this;
+		}
+
+		public Builder nativeHashFile(Path v) {
+			this.nativeHashFile = v;
+			return this;
+		}
+
+		public Builder nativeRoots(List<Path> v) {
+			this.nativeRoots = v;
+			return this;
+		}
+
+		public Builder nativeProjects(List<NativeProjectEntry> v) {
+			this.nativeProjects = v;
 			return this;
 		}
 		public Builder changeMode(String v) {
