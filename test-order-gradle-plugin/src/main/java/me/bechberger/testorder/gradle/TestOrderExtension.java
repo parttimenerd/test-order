@@ -1,10 +1,13 @@
 package me.bechberger.testorder.gradle;
 
 import org.gradle.api.Project;
+import org.gradle.api.Action;
+import org.gradle.api.file.ConfigurableFileCollection;
 import org.gradle.api.file.DirectoryProperty;
 import org.gradle.api.file.RegularFileProperty;
 import org.gradle.api.invocation.Gradle;
 import org.gradle.api.provider.Property;
+import org.gradle.api.tasks.Nested;
 
 /**
  * Extension DSL for the test-order Gradle plugin.
@@ -71,6 +74,9 @@ public abstract class TestOrderExtension {
 
     /** Per-method hash file. */
     public abstract RegularFileProperty getMethodHashFile();
+
+    /** Per-file hash file for declared native source roots (native change detection). */
+    public abstract RegularFileProperty getNativeHashFile();
 
     /** Compiled-bytecode hash file (per-class + per-method bytecode SHA-256). */
     public abstract RegularFileProperty getBytecodeHashFile();
@@ -282,6 +288,65 @@ public abstract class TestOrderExtension {
      */
     public abstract Property<Boolean> getAutoRunRemaining();
 
+    // ---- Native (C/C++) tests ----
+
+    /**
+     * Native test configuration. Declaring this block enables native support:
+     * hashing of the declared native source roots for change detection, the
+     * {@code testOrderNativeCollect} task, and Java↔native cross-check scoring.
+     * <pre>
+     * testOrder {
+     *     nativeTests {
+     *         sourceRoots = files("src/profiling")   // relative to this project; must stay under its directory
+     *         coverageDir = layout.buildDirectory.dir("native-coverage") // per-test gcov artifacts
+     *         binaries = files("build/native-build/objects") // optional; scopes collection to compiled sources
+     *     }
+     * }
+     * </pre>
+     * Relative source roots and relative paths inside coverage artifacts use the
+     * directory of the project declaring {@code nativeTests} as their base. Roots
+     * outside that directory are ignored with a warning. Native unit keys use the
+     * same project-relative base; subprojects sharing an index can have colliding
+     * keys, which may select extra tests but does not miss tests.
+     */
+    @Nested
+    public abstract NativeTests getNativeTests();
+
+    /** Configure the native test block (Gradle DSL: {@code nativeTests { ... }}). */
+    public void nativeTests(Action<? super NativeTests> action) {
+        action.execute(getNativeTests());
+    }
+
+    /** Native test configuration (see {@link #getNativeTests()}). */
+    public abstract static class NativeTests {
+        /**
+         * Native source roots (C/C++ source directories) tracked for change detection.
+         * Relative roots are resolved against the project declaring {@code nativeTests};
+         * roots outside that project directory are ignored with a warning.
+         */
+        public abstract ConfigurableFileCollection getSourceRoots();
+
+        /**
+         * Directory containing per-test native coverage artifacts consumed by
+         * {@code testOrderNativeCollect}. Relative covered-file paths in those artifacts
+         * are resolved against the project declaring {@code nativeTests}.
+         */
+        public abstract DirectoryProperty getCoverageDir();
+
+        /**
+         * Optional build outputs (directories walked for gcov notes files, or a
+         * single binary with a best-effort same-stem notes sibling). When set,
+         * {@code testOrderNativeCollect} resolves the sources that were actually
+         * compiled into the tested build from the embedded gcov notes paths and
+         * scopes the JNI export scan and coverage parsing to them — sources
+         * under {@code sourceRoots} that were never compiled (vendored code,
+         * stale artifacts) can no longer contribute edges. Scoping is
+         * subtractive only: when no notes files are found the collection runs
+         * unscoped with a warning, so this can never suppress a real edge.
+         */
+        public abstract ConfigurableFileCollection getBinaries();
+    }
+
     // ---- Dump ----
 
     /** Output file for the dump task. If empty, writes to stdout. */
@@ -397,11 +462,30 @@ public abstract class TestOrderExtension {
         getCoverageThreshold().convention(2);
         getCoverageOutputDir().convention(project.getLayout().getBuildDirectory().dir("coverage-reports"));
         getTestOrderCoverageEnforce().convention(false);
+        if (isSubproject) {
+            // Use the full Gradle path (not just the leaf name) to avoid
+            // collisions between sibling subprojects with the same leaf name.
+            // Encoding is injective: "-" doubles, ":" singles, so distinct
+            // paths (unlike 32-bit hashCode values) never produce one name.
+            getNativeHashFile().convention(localDir.dir("hashes")
+                    .file(project.getName() + "-" + sanitizeGradlePath(project.getPath()) + "-native-hashes.lz4"));
+        } else {
+            getNativeHashFile().convention(localDir.file("native-hashes.lz4"));
+        }
         // Score weight conventions intentionally omitted — when not explicitly configured,
         // PriorityClassOrderer uses weights from the state file (possibly optimizer-tuned)
         // or its own built-in defaults (newTest=100, changedTest=80, maxFailure=60, etc.).
         // Setting conventions here would always override those, preventing the optimizer
         // from having any effect.
+    }
+
+    /**
+     * Injective encoding of a Gradle project path for file names: "-" doubles,
+     * ":" singles — distinct paths never produce the same encoding (a 32-bit
+     * hashCode could still collide across subprojects).
+     */
+    static String sanitizeGradlePath(String path) {
+        return path.replace("-", "--").replace(":", "-");
     }
 
     /**

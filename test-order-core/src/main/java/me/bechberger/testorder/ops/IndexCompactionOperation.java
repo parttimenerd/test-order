@@ -3,9 +3,12 @@ package me.bechberger.testorder.ops;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
+import java.util.Set;
 
 import me.bechberger.testorder.DependencyMap;
 import me.bechberger.testorder.PersistenceSupport;
+import me.bechberger.testorder.changes.NativeChangeDetector;
 
 /**
  * Index compaction operation to rebuild index from .deps files. Useful for
@@ -61,18 +64,89 @@ public final class IndexCompactionOperation {
 		// Get before state if index exists
 		long beforeSize = 0;
 		long beforeClasses = 0;
+		DependencyMap previousIndex = null;
 		if (Files.exists(outputFile)) {
 			beforeSize = Files.size(outputFile);
 			try {
-				beforeClasses = DependencyMap.load(outputFile).size();
+				previousIndex = DependencyMap.load(outputFile);
+				beforeClasses = previousIndex.size();
 			} catch (IOException e) {
-				log.debug("Could not read existing index: " + e.getMessage());
+				// The existing index is the only persisted copy of the native edges.
+				// Replacing it after a read failure would make that loss permanent —
+				// fail compaction instead; rebuilding is an explicit user action.
+				throw new IOException("Cannot compact: existing index " + outputFile + " is unreadable ("
+						+ e.getMessage() + ") — fix or remove it explicitly before compacting, "
+						+ "otherwise native coverage edges would be lost", e);
 			}
 		}
 
 		if (afterClasses == 0) {
 			log.warn("No test classes found in .deps files");
 			return new CompactionResult(beforeClasses, afterClasses, 0, "No test classes to index");
+		}
+
+		// Native edges (v2 path-keyed deps) live only in the binary index — the .deps
+		// files never carry them. Carry them over from the existing index so compaction
+		// does not silently drop the native test→file edges until the next collect run.
+		if (previousIndex != null) {
+			DependencyMap previous = previousIndex;
+			Map<String, Set<String>> nativeDeps = new java.util.LinkedHashMap<>();
+			Set<String> currentTests = mergedMap.testClasses();
+			Set<String> droppedNativeTests = new java.util.TreeSet<>();
+			int nativeEdgeCount = 0;
+			int droppedEdgeCount = 0;
+			int unmarkedPathCount = 0;
+			int absoluteNativeCount = 0;
+			for (String test : previous.testClasses()) {
+				Set<String> paths = new java.util.TreeSet<>();
+				for (String dep : previous.get(test)) {
+					if (previous.isNativeUnit(dep)) {
+						if (NativeChangeDetector.isAbsoluteNativeKey(dep)) {
+							absoluteNativeCount++;
+						} else {
+							paths.add(dep);
+						}
+					} else if (NativeChangeDetector.looksPathLike(dep)) {
+						unmarkedPathCount++;
+					}
+				}
+				if (!paths.isEmpty()) {
+					// .deps absence is not proof a test is gone: native collect creates
+					// coverage-only entries with no .deps file. Preserve their edges
+					// and report the count of such carried-over tests separately.
+					if (!currentTests.contains(test)) {
+						droppedNativeTests.add(test);
+						droppedEdgeCount += paths.size();
+					}
+					nativeDeps.put(test, paths);
+					nativeEdgeCount += paths.size();
+				}
+			}
+			if (!nativeDeps.isEmpty()) {
+				// Coverage-only tests (created by native collect without a .deps
+				// entry) must be inserted explicitly: withAugmentation only merges
+				// into keys already present in the rebuilt map.
+				for (String test : droppedNativeTests) {
+					mergedMap.put(test, nativeDeps.get(test));
+				}
+				mergedMap = mergedMap.withNativeAugmentation(nativeDeps);
+				log.info("Preserved " + nativeEdgeCount + " native edge(s) from the previous index"
+						+ (droppedNativeTests.isEmpty()
+								? ""
+								: " (including " + droppedEdgeCount + " edge(s) for " + droppedNativeTests.size()
+										+ " coverage-only test class(es))"));
+			}
+			if (!droppedNativeTests.isEmpty()) {
+				log.info("Carried over " + droppedNativeTests.size()
+						+ " coverage-only test class(es) with no rebuilt .deps entry; rerun native collect to reconcile.");
+			}
+			if (absoluteNativeCount > 0) {
+				log.warn("Skipped " + absoluteNativeCount + " absolute native unit key(s) from the previous index");
+			}
+			if (unmarkedPathCount > 0) {
+				log.warn("Did not preserve " + unmarkedPathCount
+						+ " unmarked path-like dependency value(s); run native collect to repopulate native edges");
+			}
 		}
 
 		// Write new index

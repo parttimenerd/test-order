@@ -17,7 +17,13 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$SCRIPT_DIR/.."
 PETCLINIC="$ROOT/third-party/spring-petclinic"
-PLUGIN_VERSION="0.1.0"
+# Resolve the effective plugin version from the checkout's own pom (not a
+# hardcoded pin). help:evaluate is the goal that evaluates the expression.
+PLUGIN_VERSION="$(mvn -B -ntp -q -f "$ROOT/pom.xml" help:evaluate -Dexpression=project.version -DforceStdout 2>/dev/null)"
+if [[ -z "$PLUGIN_VERSION" ]]; then
+    log "ERROR: could not resolve test-order plugin version from $ROOT/pom.xml"
+    exit 2
+fi
 STOP_ON_FIRST=false
 
 while [[ $# -gt 0 ]]; do
@@ -38,6 +44,10 @@ log "Plugin installed."
 
 # ── 2. Learn run — populate the dependency index ─────────────────────────────
 log "Running learn pass to populate dependency index..."
+# Remove any stale report from a prior invocation BEFORE detection so this
+# run's result is the only possible source of truth.
+REPORT="$PETCLINIC/.test-order/detection/od-detection-report.json"
+rm -f "$REPORT"
 mvn -f "$PETCLINIC/pom.xml" \
     "me.bechberger:test-order-maven-plugin:${PLUGIN_VERSION}:learn" \
     -Dmaven.gitcommitid.skip=true \
@@ -66,30 +76,36 @@ if [[ $MVN_EXIT -ne 0 ]]; then
     exit 2
 fi
 
-# ── 4. Check the report ───────────────────────────────────────────────────────
-REPORT="$PETCLINIC/.test-order/detection/od-detection-report.json"
-
-if [[ ! -f "$REPORT" ]]; then
-    log "ERROR: No report at $REPORT — did detection run?"
+# Parse with a set -e-safe guard: a missing or corrupt report is a
+# configuration error (exit 2); exit 1 is reserved for a valid report
+# without the expected finding.
+if ! FINDING_COUNT="$(python3 - "$REPORT" <<'PYEOF'
+import json, sys
+try:
+    data = json.load(open(sys.argv[1]))
+    findings = data.get("findings", [])
+    if not isinstance(findings, list):
+        print("ERROR: findings is not a list", file=sys.stderr)
+        sys.exit(2)
+    print(len(findings))
+    for f in findings:
+        victim = f.get("victim", "?")
+        ftype  = f.get("type", "?")
+        chain  = " -> ".join(f.get("dependencyChain", []))
+        print(f"  [{ftype}] victim={victim}  chain={chain}", file=sys.stderr)
+except (json.JSONDecodeError, FileNotFoundError) as e:
+    print(f"ERROR: {e}", file=sys.stderr)
+    sys.exit(2)
+PYEOF
+)"; then
+    log "ERROR: Failed to parse detection report (missing or invalid: $REPORT)"
     exit 2
 fi
 
-FINDING_COUNT=$(python3 -c "
-import json, sys
-data = json.load(open('$REPORT'))
-findings = data.get('findings', [])
-print(len(findings))
-for f in findings:
-    victim = f.get('victim', '?')
-    ftype  = f.get('type', '?')
-    chain  = ' -> '.join(f.get('dependencyChain', []))
-    print(f'  [{ftype}] victim={victim}  chain={chain}', file=sys.stderr)
-" 2>&1 | tee /dev/stderr | head -1)
-
 if [[ "$FINDING_COUNT" -gt 0 ]]; then
-    log "SUCCESS: ${FINDING_COUNT} OD finding(s) detected — LocalePolluterTest/LocaleVictimTest caught."
+    log "SUCCESS: ${FINDING_COUNT} OD finding(s) detected."
     exit 0
 else
-    log "FAILURE: No OD findings — detection did not catch LocalePolluterTest/LocaleVictimTest."
+    log "FAILURE: No OD findings — detection did not catch the expected pair."
     exit 1
 fi

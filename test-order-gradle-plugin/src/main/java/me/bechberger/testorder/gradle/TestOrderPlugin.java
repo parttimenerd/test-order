@@ -2642,6 +2642,13 @@ public class TestOrderPlugin implements Plugin<Project> {
             });
         });
 
+        project.getTasks().register("testOrderNativeCollect", task -> {
+            task.setGroup("test-order");
+            task.setDescription("Merge per-test native coverage artifacts and JNI cross-check edges "
+                    + "into the dependency index (requires testOrder { nativeTests { ... } })");
+            task.doLast(t -> runNativeCollect(project, ext));
+        });
+
         project.getTasks().register("testOrderSnapshot", task -> {
             task.setGroup("test-order");
             task.setDescription("Save hash snapshots of source and test files for since-last-run change detection");
@@ -2986,6 +2993,7 @@ public class TestOrderPlugin implements Plugin<Project> {
 
         return PluginContext.builder()
                 .projectRoot(project.getRootProject().getProjectDir().toPath().toAbsolutePath())
+                .nativeProjectRoot(project.getProjectDir().toPath().toAbsolutePath().normalize())
                 .repoRoot(project.getRootProject().getProjectDir().toPath().toAbsolutePath())
                 .sourceRoot(sourceRoot)
                 .testSourceRoot(testSourceRoot)
@@ -2999,6 +3007,9 @@ public class TestOrderPlugin implements Plugin<Project> {
                 .testHashFile(ext.getTestHashFile().get().getAsFile().toPath())
                 .methodHashFile(ext.getMethodHashFile().get().getAsFile().toPath())
                 .bytecodeHashFile(ext.getBytecodeHashFile().get().getAsFile().toPath())
+                .nativeHashFile(adoptLegacyNativeHashFile(ext.getNativeHashFile().get().getAsFile(), project.getName()).toPath())
+                .nativeRoots(resolveNativeRoots(project, ext))
+                .nativeProjects(aggregateNativeProjects(project, ext))
                 .bytecodeChangeDetectionEnabled(ext.getBytecodeChangeDetectionEnabled().get())
                 .bytecodeAugmentDependencyMapEnabled(ext.getBytecodeAugmentDependencyMapEnabled().get())
                 .changeMode(resolveChangeMode(project, ext))
@@ -3386,6 +3397,205 @@ public class TestOrderPlugin implements Plugin<Project> {
                     resolveTestSourceRoot(project),
                     ext.getMethodHashFile().get().getAsFile().toPath(),
                     wrapLog(project));
+        }
+        List<Path> nativeRoots = resolveNativeRoots(project, ext);
+        if (!nativeRoots.isEmpty()) {
+            try {
+                me.bechberger.testorder.changes.NativeChangeDetector.snapshot(
+                        project.getProjectDir().toPath().toAbsolutePath().normalize(),
+                        nativeRoots,
+                        ext.getNativeHashFile().get().getAsFile().toPath());
+            } catch (IOException e) {
+                project.getLogger().warn("[test-order] Failed to save native hash snapshot: {}", e.getMessage());
+            }
+        }
+    }
+
+    /**
+     * Declared native source roots, resolved against the project directory.
+     * Roots outside that directory are ignored because native unit keys are
+     * project-relative. Empty when {@code nativeTests} is absent or has no roots.
+     */
+    static List<Path> resolveNativeRoots(Project project, TestOrderExtension ext) {
+        TestOrderExtension.NativeTests nt = ext.getNativeTests();
+        if (nt == null) {
+            return List.of();
+        }
+        Path nativeProjectRoot = project.getProjectDir().toPath().toAbsolutePath().normalize();
+        List<Path> roots = new ArrayList<>();
+        for (File f : nt.getSourceRoots()) {
+            Path root = f.toPath();
+            if (!root.isAbsolute()) {
+                root = nativeProjectRoot.resolve(root);
+            }
+            root = root.toAbsolutePath().normalize();
+            if (!root.startsWith(nativeProjectRoot)) {
+                project.getLogger().warn(
+                        "[test-order] Native sourceRoot {} in project {} is outside the project directory {} "
+                                + "and is ignored; native unit keys are project-relative — move it under {} or "
+                                + "declare nativeTests in the project that owns it",
+                        root, project.getPath(), nativeProjectRoot, nativeProjectRoot);
+                continue;
+            }
+            if (root.equals(nativeProjectRoot)) {
+                project.getLogger().warn(
+                        "[test-order] Native sourceRoot {} is the project directory for {}; all native source "
+                                + "files under that directory may be considered",
+                        root, project.getPath());
+            }
+            roots.add(root);
+        }
+        return roots;
+    }
+
+    /**
+     * Aggregates nativeTests declarations from every project in the build (one
+     * entry per declaring project, with its own key base and hash snapshot). A
+     * workflow running on a project without nativeTests (the common
+     * multi-project shape: :lib owns the natives, :test runs the workflow) still
+     * detects native changes owned by sibling projects. Per-project resolution
+     * failures degrade to a warning, never break the workflow.
+     */
+    static List<PluginContext.NativeProjectEntry> aggregateNativeProjects(Project project, TestOrderExtension ext) {
+        List<PluginContext.NativeProjectEntry> entries = new ArrayList<>();
+        for (Project p : project.getRootProject().getAllprojects()) {
+            try {
+                TestOrderExtension other = p.getExtensions().findByType(TestOrderExtension.class);
+                if (other == null) {
+                    continue;
+                }
+                List<Path> roots = resolveNativeRoots(p, other);
+                if (roots.isEmpty()) {
+                    continue;
+                }
+                entries.add(new PluginContext.NativeProjectEntry(
+                        p.getProjectDir().toPath().toAbsolutePath().normalize(),
+                        adoptLegacyNativeHashFile(other.getNativeHashFile().get().getAsFile(), p.getName()).toPath(),
+                        roots));
+            } catch (RuntimeException e) {
+                project.getLogger().warn(
+                        "[test-order] Failed to resolve nativeTests of {} — skipping its native change "
+                                + "detection: {}", p.getPath(), e.getMessage());
+            }
+        }
+        return entries;
+    }
+
+    /**
+     * Adopts a legacy-convention native hash snapshot when the current file does
+     * not exist yet: without this, upgrading the naming convention silently
+     * orphans the warm baseline and the next detection reports the entire native
+     * tree as changed (one full over-select run).
+     */
+    static File adoptLegacyNativeHashFile(File target, String projectName) {
+        if (target.exists()) {
+            return target;
+        }
+        File dir = target.getParentFile();
+        if (dir == null || !dir.isDirectory()) {
+            return target;
+        }
+        // Legacy conventions: <name>-native-hashes.lz4 (leaf-name) and
+        // <name>-<1..8 hex>-native-hashes.lz4 (hashCode suffix). The regex will
+        // not match a differently-prefixed sibling (e.g. "lib-extra-...").
+        java.util.regex.Pattern legacy = java.util.regex.Pattern
+                .compile(java.util.regex.Pattern.quote(projectName) + "(?:-[0-9a-f]{1,8})?-native-hashes\\.lz4");
+        File best = null;
+        File[] files = dir.listFiles();
+        if (files != null) {
+            for (File f : files) {
+                if (f.isFile() && !f.equals(target) && legacy.matcher(f.getName()).matches()) {
+                    if (best == null || f.lastModified() > best.lastModified()) {
+                        best = f;
+                    }
+                }
+            }
+        }
+        if (best == null) {
+            return target;
+        }
+        try {
+            java.nio.file.Files.move(best.toPath(), target.toPath());
+        } catch (java.io.IOException e) {
+            // Keep the legacy file; detection just re-hashes once more.
+        }
+        return target;
+    }
+
+    /** Coverage directory declared for native collect, or null when not set. */
+    /**
+     * Resolves the declared {@code nativeTests.binaries} entries against the
+     * project directory (relative entries are project-relative, matching the
+     * per-project keying of the native roots). Empty when the DSL block or the
+     * property is unset — the collect pipeline then runs unscoped.
+     */
+    static List<Path> resolveNativeBinaries(Project project, TestOrderExtension ext) {
+        TestOrderExtension.NativeTests nativeTests = ext.getNativeTests();
+        if (nativeTests == null || nativeTests.getBinaries() == null) {
+            return List.of();
+        }
+        List<Path> resolved = new ArrayList<>();
+        for (File f : nativeTests.getBinaries().getFiles()) {
+            Path p = f.toPath();
+            if (!p.isAbsolute()) {
+                p = project.getProjectDir().toPath().resolve(p);
+            }
+            resolved.add(p.toAbsolutePath().normalize());
+        }
+        return resolved;
+    }
+
+    static Path resolveNativeCoverageDir(Project project, TestOrderExtension ext) {
+        TestOrderExtension.NativeTests nt = ext.getNativeTests();
+        if (nt == null) {
+            return null;
+        }
+        java.io.File dir = nt.getCoverageDir().getAsFile().getOrNull();
+        if (dir == null) {
+            return null;
+        }
+        Path coverageDir = dir.toPath();
+        if (!coverageDir.isAbsolute()) {
+            coverageDir = project.getProjectDir().toPath().resolve(coverageDir);
+        }
+        return coverageDir.toAbsolutePath().normalize();
+    }
+
+    private static void runNativeCollect(Project project, TestOrderExtension ext) {
+        List<Path> nativeRoots = resolveNativeRoots(project, ext);
+        if (nativeRoots.isEmpty()) {
+            TestOrderExtension.NativeTests nativeTests = ext.getNativeTests();
+            if (nativeTests != null && !nativeTests.getSourceRoots().isEmpty()) {
+                project.getLogger().warn(
+                        "[test-order] No native source roots remain inside project directory {}; skipping native "
+                                + "collection",
+                        project.getProjectDir().toPath().toAbsolutePath().normalize());
+                return;
+            }
+            throw new GradleException("[test-order] testOrderNativeCollect requires native source roots:\n"
+                    + "testOrder { nativeTests { sourceRoots = files(\"src/<native-dir>\") } }");
+        }
+        Path coverageDir = resolveNativeCoverageDir(project, ext);
+        if (coverageDir == null) {
+            project.getLogger().warn("[test-order] nativeTests.coverageDir is not set — skipping coverage "
+                    + "artifact parsing, performing only the JNI cross-check");
+        } else if (!Files.isDirectory(coverageDir)) {
+            project.getLogger().warn("[test-order] nativeTests.coverageDir {} does not exist — skipping "
+                    + "coverage artifact parsing, performing only the JNI cross-check", coverageDir);
+        }
+        Path projectRoot = project.getProjectDir().toPath().toAbsolutePath().normalize();
+        Path indexFile = ext.getIndexFile().get().getAsFile().toPath();
+        List<Path> nativeBinaries = resolveNativeBinaries(project, ext);
+        try {
+            me.bechberger.testorder.ops.NativeCollectOperation.Result result =
+                    me.bechberger.testorder.ops.NativeCollectOperation.collect(
+                            projectRoot, nativeRoots, coverageDir, indexFile, wrapLog(project), nativeBinaries);
+            project.getLogger().lifecycle("[test-order] Native collect: {} artifact(s) parsed, "
+                            + "{} test(s) with gcov edges, {} JNI export(s), cross-check: {} edge(s) for {} test(s)",
+                    result.artifactsParsed(), result.testsWithGcovEdges(), result.jniExportCount(),
+                    result.crossCheckEdgeCount(), result.crossCheckTests());
+        } catch (IOException e) {
+            throw new GradleException("[test-order] Native collect failed: " + e.getMessage(), e);
         }
     }
 
