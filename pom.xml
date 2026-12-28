@@ -50,19 +50,19 @@
         <spotbugs.maven.plugin.version>4.10.5.0</spotbugs.maven.plugin.version>
         <spotless.version>3.12.0</spotless.version>
         <maven.compiler.plugin.version>3.16.0</maven.compiler.plugin.version>
-        <maven.surefire.plugin.version>3.6.1</maven.surefire.plugin.version>
-        <errorprone.version>2.53.0</errorprone.version>
-        <plexus.errorprone.version>2.18.1</plexus.errorprone.version>
+        <maven.surefire.plugin.version>3.7.0</maven.surefire.plugin.version>
+        <errorprone.version>2.54.0</errorprone.version>
+        <plexus.errorprone.version>2.20.0</plexus.errorprone.version>
         <testorder.coverage.minimum>0.0</testorder.coverage.minimum>
         <javassist.version>3.29.2-GA</javassist.version>
         <femtocli.version>0.4.4</femtocli.version>
-        <lz4.version>1.15.0</lz4.version>
-        <roaringbitmap.version>1.6.31</roaringbitmap.version>
+        <lz4.version>1.16.0</lz4.version>
+        <roaringbitmap.version>1.7.2</roaringbitmap.version>
         <junit.version>6.1.3</junit.version>
         <junit.platform.version>6.1.3</junit.platform.version>
-        <maven.api.version>3.10.2</maven.api.version>
+        <maven.api.version>3.10.3</maven.api.version>
         <maven.plugin.tools.version>3.16.0</maven.plugin.tools.version>
-        <testng.version>7.12.0</testng.version>
+        <testng.version>7.13.0</testng.version>
         <mockito.version>5.25.0</mockito.version>
     </properties>
 
@@ -143,7 +143,7 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-enforcer-plugin</artifactId>
-                <version>3.7.0</version>
+                <version>3.8.0</version>
                 <executions>
                     <execution>
                         <id>enforce</id>
@@ -243,7 +243,7 @@
                     <plugin>
                         <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-source-plugin</artifactId>
-                        <version>3.4.0</version>
+                        <version>3.5.0</version>
                         <executions>
                             <execution>
                                 <id>attach-sources</id>
